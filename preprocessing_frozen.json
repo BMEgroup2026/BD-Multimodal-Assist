@@ -1,0 +1,158 @@
+{
+  "schema": "bipolar-preprocessing-frozen",
+  "schema_version": "1.0",
+  "contract_version": "v2.0-phase2",
+  "frozen_at": "2026-12-14",
+  "producer": "B (王炫宇)",
+  "generator": {
+    "file": "synthetic_data_generator.py",
+    "version": "v5.0"
+  },
+  "source_files": {
+    "longitudinal": {
+      "path": "bipolar_longitudinal.csv",
+      "rows": 1000,
+      "columns": [
+        "patient_id",
+        "day_index",
+        "SDNN",
+        "RMSSD",
+        "CRP",
+        "IL6",
+        "HRV_z",
+        "Inflam_z",
+        "Coupling_Index",
+        "label"
+      ],
+      "id_range": [1001, 1050],
+      "sha256": "f0f237bf7515135bac91cb96a9af11847b19552a33ee1f7f8c08de5e70dbc3a0"
+    },
+    "cross_sectional": {
+      "path": "bipolar_cross_sectional.csv",
+      "rows": 900,
+      "columns": [
+        "patient_id",
+        "SDNN",
+        "RMSSD",
+        "CRP",
+        "IL6",
+        "HRV_z",
+        "Inflam_z",
+        "Coupling_Index",
+        "HRV_Circadian_Amplitude",
+        "label"
+      ],
+      "id_range": [2001, 2900],
+      "sha256": "ced2963b1da6dfbf492a69256d8ff402d264fba45e68cec554bace2259983fa4"
+    }
+  },
+  "id_column": "patient_id",
+  "label_column": "label",
+  "label_mapping": {
+    "0": "healthy",
+    "1": "unipolar_depression",
+    "2": "bipolar_disorder"
+  },
+  "class_order": [0, 1, 2],
+  "feature_columns": [
+    "SDNN",
+    "RMSSD",
+    "CRP",
+    "IL6",
+    "HRV_z",
+    "Inflam_z",
+    "Coupling_Index",
+    "HRV_Circadian_Amplitude"
+  ],
+  "core_feature_columns": [
+    "SDNN",
+    "RMSSD",
+    "CRP",
+    "IL6",
+    "HRV_z",
+    "Inflam_z",
+    "Coupling_Index"
+  ],
+  "optional_feature_columns": [
+    "HRV_Circadian_Amplitude"
+  ],
+  "excluded_columns": [
+    "patient_id",
+    "label"
+  ],
+  "data_derivation": {
+    "log_transform": {
+      "RMSSD": "ln(RMSSD + 1)",
+      "IL6": "ln(IL6 + 1)"
+    },
+    "zscore": {
+      "baseline_window": {
+        "start_day": 1,
+        "end_day": 14
+      },
+      "baseline_mode": "fixed_first_14_days",
+      "rolling": false,
+      "current_day_in_baseline": false,
+      "center": "median",
+      "scale": "sample_std_ddof_1",
+      "valid_from_day": 15,
+      "nan_days": [1, 14],
+      "hrv_z": "(log_RMSSD_t - median(log_RMSSD[1:14])) / std(log_RMSSD[1:14], ddof=1)",
+      "inflam_z": "(log_IL6_t - median(log_IL6[1:14])) / std(log_IL6[1:14], ddof=1)"
+    },
+    "coupling_index": {
+      "formula": "HRV_z * Inflam_z"
+    },
+    "crp_role": "auxiliary_feature_only_not_in_zscore"
+  },
+  "model_input": {
+    "table": "bipolar_cross_sectional.csv",
+    "target": "label",
+    "drop_columns": ["patient_id"],
+    "numeric_features": [
+      "SDNN",
+      "RMSSD",
+      "CRP",
+      "IL6",
+      "HRV_z",
+      "Inflam_z",
+      "Coupling_Index",
+      "HRV_Circadian_Amplitude"
+    ],
+    "categorical_features": [],
+    "scaling": "none",
+    "missing_value_policy": "cross_sectional_table_has_no_missing_values; do_not_impute; fail_fast"
+  },
+  "training_reference": {
+    "split": {
+      "test_size": 0.2,
+      "stratify": "label",
+      "random_state": 42
+    },
+    "model": {
+      "type": "RandomForestClassifier",
+      "n_estimators": 300,
+      "random_state": 42
+    },
+    "accuracy_all_features": 0.861,
+    "accuracy_base_features": 0.811
+  },
+  "prediction_output_contract": {
+    "filename": "model_predictions_A_contract.csv",
+    "columns": [
+      {"name": "patient_id", "type": "int"},
+      {"name": "date", "type": "str", "format": "YYYY-MM-DD"},
+      {"name": "prob_healthy", "type": "float"},
+      {"name": "prob_unipolar", "type": "float"},
+      {"name": "prob_bipolar", "type": "float"},
+      {"name": "pred_label", "type": "int"}
+    ]
+  },
+  "notes": [
+    "patient_id is an identifier only and must not be used as a feature.",
+    "The cross-sectional Z columns are B-computed day-15 snapshots; C must not recompute them.",
+    "The longitudinal Z columns are NaN for day_index 1-14 by contract.",
+    "The baseline is fixed on day_index 1-14 and does not roll during day 15-20.",
+    "HRV_Circadian_Amplitude is included in the cross-sectional table and can be used as a feature; core_feature_columns is the 7-feature subset from the earlier contract."
+  ]
+}

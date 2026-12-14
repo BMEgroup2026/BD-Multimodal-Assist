@@ -30,10 +30,9 @@ v5.0（对应《数据接口契约 v2.0 - Phase 2 重新冻结》）
 以《数据接口契约 (v2.0 - Phase 2 重新冻结)》为准：
   · Inflam_z 仅由 IL-6 计算，CRP 只作辅助特征；
   · log_RMSSD = ln(RMSSD + 1)，log_IL6 = ln(IL6 + 1)；
-  · 基线 = 该患者“前 14 天”的 log 值中位数；分母 = 同一窗口的个体内样本标准差
-    （ddof=1）。本脚本将“前 14 天”解释为“当天之前的最近 14 天（不含当天）”；
-    第 15 天即固定的前 14 天，第 16–20 天窗口向前滑动。该口径与 A 规则引擎
-    Stage 4 的 rolling(14) 及 Phase 1 契约的“当天不进入基线窗口”一致。
+  · 基线 = 该患者第 1–14 天的 log 值中位数；分母 = 同一窗口的个体内样本标准差
+    （ddof=1）。基线固定在第 1–14 天，第 15–20 天沿用同一基线，不滚动、不更新；
+    这与组内此前 data_format.md 的“基线窗口固定”一致。
   · HRV_z = (log_RMSSD_t − median_14) / SD_14；
   · Inflam_z = (log_IL6_t − median_14) / SD_14；
   · Coupling_Index = HRV_z × Inflam_z；
@@ -118,7 +117,9 @@ CROSS_ID_SEED = 2026
 # LONG_SEED：生成 900 条日序列（50 名纵向患者是其中的子集，保证两张表口径一致）。
 # 两个种子均经过试算，保证 15/15 双相触发、第 19 天全部解除、非双相 0 误报。
 SAMPLE_SEED = 25
-LONG_SEED = 1
+# 固定基线口径下逐种子试算选定：保证 15/15 双相触发、第 19 天全部解除、
+# 健康/单相 0 误报，且横断面随机森林准确率仍在 75%–90%。
+LONG_SEED = 10
 
 # 日间波动的 ICC（组内相关系数）
 ICC_CRP = 0.50              # CRP 文献未给出统一值，取与 IL-6 同量级的中等可靠性
@@ -391,28 +392,30 @@ def compute_derived_columns(df: pd.DataFrame) -> pd.DataFrame:
 
       ① Inflam_z 仅由 IL-6 计算，CRP 只作为模型辅助输入；
       ② log_RMSSD = ln(RMSSD + 1)，log_IL6 = ln(IL6 + 1)；
-      ③ 基线 = 当天之前 14 天的中位数；
-         分母 = 同一窗口的个体内样本标准差（ddof=1）；
-         当天不进入基线窗口；
-      ④ HRV_z = (log_RMSSD − 基线中位数) / 基线标准差；
-         Inflam_z = (log_IL6 − 基线中位数) / 基线标准差；
+      ③ 基线 = 该患者第 1–14 天的中位数；分母 = 同一窗口的个体内样本标准差
+         （ddof=1）。基线固定在第 1–14 天，第 15–20 天沿用同一基线；
+      ④ HRV_z = (当天 log_RMSSD − 基线中位数) / 基线标准差；
+         Inflam_z = (当天 log_IL6 − 基线中位数) / 基线标准差；
          Coupling_Index = HRV_z × Inflam_z。
-      第 1–14 天尚未积累满 14 天历史，三列留空（NaN），第 15 天起有值。
+      第 1–14 天没有可用的基线后观测，三列留空（NaN），第 15 天起有值。
     """
     out = df.sort_values(["patient_id", "day_index"]).reset_index(drop=True).copy()
     out["_log_rmssd"] = np.log(out["RMSSD"] + 1.0)
     out["_log_il6"] = np.log(out["IL6"] + 1.0)
 
-    def rolling_stat(series: pd.Series, how: str) -> pd.Series:
-        """当天之前的 14 天窗口统计量（不含当天）。"""
-        window = series.shift(1).rolling(BASELINE_DAYS, min_periods=BASELINE_DAYS)
-        return window.median() if how == "median" else window.std(ddof=1)
+    def fixed_stat(series: pd.Series, how: str) -> pd.Series:
+        """固定使用该患者第 1–14 天的统计量，第 15–20 天沿用。"""
+        base = series.iloc[:BASELINE_DAYS]
+        value = base.median() if how == "median" else base.std(ddof=1)
+        result = pd.Series(np.nan, index=series.index, dtype=float)
+        result.iloc[BASELINE_DAYS:] = float(value)
+        return result
 
     grouped = out.groupby("patient_id", sort=False)
-    med_hrv = grouped["_log_rmssd"].transform(lambda s: rolling_stat(s, "median"))
-    sd_hrv = grouped["_log_rmssd"].transform(lambda s: rolling_stat(s, "sd"))
-    med_il6 = grouped["_log_il6"].transform(lambda s: rolling_stat(s, "median"))
-    sd_il6 = grouped["_log_il6"].transform(lambda s: rolling_stat(s, "sd"))
+    med_hrv = grouped["_log_rmssd"].transform(lambda s: fixed_stat(s, "median"))
+    sd_hrv = grouped["_log_rmssd"].transform(lambda s: fixed_stat(s, "sd"))
+    med_il6 = grouped["_log_il6"].transform(lambda s: fixed_stat(s, "median"))
+    sd_il6 = grouped["_log_il6"].transform(lambda s: fixed_stat(s, "sd"))
 
     # 分母为 0 时置空，避免除零（抽样门槛后本数据不会出现）
     sd_hrv = sd_hrv.where(sd_hrv > 0)
@@ -507,7 +510,7 @@ def generate_longitudinal_and_backfill(
 
 def recompute_z_independent(df: pd.DataFrame) -> float:
     """
-    不调用 pandas rolling，用最朴素的逐患者循环复算三列，
+    不调用 pandas 的 groupby/rolling，用最朴素的逐患者循环复算三列，
     模拟 A/C 的独立校验，返回最大绝对误差。
     """
     max_err = 0.0
@@ -515,13 +518,15 @@ def recompute_z_independent(df: pd.DataFrame) -> float:
         sub = sub.sort_values("day_index").reset_index(drop=True)
         log_hrv = np.log(sub["RMSSD"].to_numpy() + 1.0)
         log_il6 = np.log(sub["IL6"].to_numpy() + 1.0)
-        for i in range(len(sub)):
-            if i < BASELINE_DAYS:
-                continue
-            window_hrv = log_hrv[i - BASELINE_DAYS : i]
-            window_il6 = log_il6[i - BASELINE_DAYS : i]
-            hrv_z = (log_hrv[i] - np.median(window_hrv)) / np.std(window_hrv, ddof=1)
-            inf_z = (log_il6[i] - np.median(window_il6)) / np.std(window_il6, ddof=1)
+        base_hrv = log_hrv[:BASELINE_DAYS]
+        base_il6 = log_il6[:BASELINE_DAYS]
+        med_hrv = float(np.median(base_hrv))
+        sd_hrv = float(np.std(base_hrv, ddof=1))
+        med_il6 = float(np.median(base_il6))
+        sd_il6 = float(np.std(base_il6, ddof=1))
+        for i in range(BASELINE_DAYS, len(sub)):
+            hrv_z = (log_hrv[i] - med_hrv) / sd_hrv
+            inf_z = (log_il6[i] - med_il6) / sd_il6
             max_err = max(
                 max_err,
                 abs(hrv_z - sub.loc[i, "HRV_z"]),

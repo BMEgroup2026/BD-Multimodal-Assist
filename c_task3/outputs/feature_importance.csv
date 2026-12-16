@@ -1,0 +1,13 @@
+﻿model,feature,importance
+hrv_unimodal,SDNN,0.17869267114767692
+hrv_unimodal,RMSSD,0.19826219064524067
+hrv_unimodal,HRV_z,0.14815626109720179
+hrv_unimodal,HRV_Circadian_Amplitude,0.47488887710988065
+hrv_inflammation_multimodal,SDNN,0.09510925768758631
+hrv_inflammation_multimodal,RMSSD,0.11281850212371222
+hrv_inflammation_multimodal,CRP,0.08634457358180668
+hrv_inflammation_multimodal,IL6,0.18992047948536078
+hrv_inflammation_multimodal,HRV_z,0.07800564439787543
+hrv_inflammation_multimodal,Inflam_z,0.06925367575274385
+hrv_inflammation_multimodal,Coupling_Index,0.052570808994645175
+hrv_inflammation_multimodal,HRV_Circadian_Amplitude,0.31597705797626957

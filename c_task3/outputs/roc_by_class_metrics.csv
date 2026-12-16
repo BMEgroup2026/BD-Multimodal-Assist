@@ -1,0 +1,7 @@
+﻿label,class_name,model,auc
+0,Healthy,hrv_unimodal,0.9549305555555555
+0,Healthy,hrv_inflammation_multimodal,0.9835416666666666
+1,MDD (unipolar),hrv_unimodal,0.8109027777777778
+1,MDD (unipolar),hrv_inflammation_multimodal,0.9097916666666666
+2,BD (bipolar),hrv_unimodal,0.950625
+2,BD (bipolar),hrv_inflammation_multimodal,0.9702777777777778

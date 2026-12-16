@@ -1,0 +1,16 @@
+{
+  "synthetic_data_only": true,
+  "split": "same_720_train_180_test_independent_patient_ids_for_both_models",
+  "random_state": 42,
+  "n_estimators": 300,
+  "permutation_repeats": 50,
+  "full_minus_without_coupling": {
+    "accuracy": 0.011111111111111183,
+    "balanced_accuracy": 0.011111111111111183,
+    "macro_f1": 0.011065197428833828,
+    "macro_auc_ovr": -4.6296296296266526e-05
+  },
+  "coupling_permutation_mean_auc_decrease": 0.0005180555555555877,
+  "coupling_permutation_std_auc_decrease": 0.001469095284546032,
+  "interpretation_limit": "single-split exploratory analysis; no causal or clinical inference"
+}

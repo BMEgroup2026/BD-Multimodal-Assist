@@ -1,0 +1,65 @@
+{
+  "valid": true,
+  "rows": 900,
+  "columns": [
+    "patient_id",
+    "SDNN",
+    "RMSSD",
+    "CRP",
+    "IL6",
+    "HRV_z",
+    "Inflam_z",
+    "Coupling_Index",
+    "HRV_Circadian_Amplitude",
+    "label"
+  ],
+  "required_columns": [
+    "patient_id",
+    "SDNN",
+    "RMSSD",
+    "CRP",
+    "IL6",
+    "HRV_z",
+    "Inflam_z",
+    "Coupling_Index",
+    "HRV_Circadian_Amplitude",
+    "label"
+  ],
+  "missing_columns": [],
+  "extra_columns": [],
+  "errors": [],
+  "warnings": [],
+  "z_score_policy": "read_B_supplied_values_only_C_does_not_recompute",
+  "coupling_formula": "Coupling_Index = HRV_z * Inflam_z",
+  "coupling_maximum_absolute_error": 0.0,
+  "input_sha256": "ced2963b1da6dfbf492a69256d8ff402d264fba45e68cec554bace2259983fa4",
+  "frozen_input_sha256": "ced2963b1da6dfbf492a69256d8ff402d264fba45e68cec554bace2259983fa4",
+  "hash_matches_frozen_config": true,
+  "feature_sets": {
+    "hrv_unimodal": [
+      "SDNN",
+      "RMSSD",
+      "HRV_z",
+      "HRV_Circadian_Amplitude"
+    ],
+    "hrv_inflammation_multimodal": [
+      "SDNN",
+      "RMSSD",
+      "CRP",
+      "IL6",
+      "HRV_z",
+      "Inflam_z",
+      "Coupling_Index",
+      "HRV_Circadian_Amplitude"
+    ]
+  },
+  "patient_counts_by_label": {
+    "0": 300,
+    "1": 300,
+    "2": 300
+  },
+  "input_file": "/Users/hsr/Documents/kimi/tasks/2026-12-14/14-07-21-6742b818/BD-Multimodal-Assist/bipolar_cross_sectional.csv",
+  "config_file": "/Users/hsr/Documents/kimi/tasks/2026-12-14/14-07-21-6742b818/BD-Multimodal-Assist/preprocessing_frozen.json",
+  "config_sha256": "fa8e3a3ee631d137ce023dc452cd82bb70a92e2ad410800cdd65e524da608709",
+  "contract_version": "v2.0-phase2"
+}

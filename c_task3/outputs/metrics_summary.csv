@@ -1,0 +1,3 @@
+﻿model,n_features,n_train_rows,n_test_rows,n_train_patients,n_test_patients,accuracy,balanced_accuracy,macro_f1,macro_auc_ovr
+hrv_unimodal,4,720,180,720,180,0.7666666666666667,0.7666666666666666,0.7615071517510542,0.9054861111111111
+hrv_inflammation_multimodal,8,720,180,720,180,0.8611111111111112,0.8611111111111112,0.8613348920835552,0.9545370370370371
